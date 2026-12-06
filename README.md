@@ -30,6 +30,10 @@ plus a small helper class (`src/.../TLPerf.java`) and three rewritten mixins. Th
 methods are kept, renamed to `*$tlperfUncached` / `*$tlperfOrig`, and the new code calls them
 whenever a cache misses.
 
+## Translations
+
+The config screen and the "Configure dimension stack" button on world creation follow the game's language. The original 2.0.1 had this text hardcoded in Spanish. Included languages: English, French, Simplified Chinese, Japanese, Korean, Russian, Portuguese (Brazil and Portugal) and Spanish. Any other language falls back to English. To add or fix a translation, edit `lang/make_lang.py` and run it.
+
 ## Benchmark
 
 Pregenerating 441 chunks with Chunky (`/chunky center 8000 8000`, `/chunky radius 160`) on the same

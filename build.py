@@ -5,7 +5,7 @@ Steps:
   1. Download tectoniclayers-2.0.1.jar from Modrinth and verify its SHA-1.
   2. Apply the bytecode patches in patcher/Patcher.java (method delegation and call-site redirects).
   3. Compile src/ (TLPerf helper + three rewritten mixins) against the patched classes.
-  4. Bump the version in neoforge.mods.toml, add the license notice, and write the output jar.
+  4. Bump the version in neoforge.mods.toml, add the license notice and the translations, and write the output jar.
 
 Requirements: a JDK 21+ (javac/java on PATH or JAVA_HOME), and the Minecraft 1.21.1 /
 NeoForge 21.1.x libraries. The easiest source for those is a Modrinth App install that has
@@ -119,6 +119,14 @@ def main():
                         "(https://modrinth.com/mod/tectonic-layers). Terrain output is unchanged.\n", 1)
     open(toml, "w", encoding="utf-8", newline="").write(text)
     shutil.copy(os.path.join(ROOT, "LICENSE-tectoniclayers.txt"), classes)
+
+    # Translations: replace the original's placeholder en_us.json with the real language files.
+    lang_dir = os.path.join(classes, "assets", "tectoniclayers", "lang")
+    shutil.rmtree(lang_dir, ignore_errors=True)
+    os.makedirs(lang_dir)
+    for name in sorted(os.listdir(os.path.join(ROOT, "lang"))):
+        if name.endswith(".json"):
+            shutil.copy(os.path.join(ROOT, "lang", name), lang_dir)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with zipfile.ZipFile(args.out, "w", zipfile.ZIP_DEFLATED) as z:
