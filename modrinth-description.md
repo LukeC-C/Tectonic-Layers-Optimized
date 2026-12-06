@@ -42,4 +42,4 @@ The requirements are the same as the original's: [Tectonic](https://modrinth.com
 [Lithostitched](https://modrinth.com/mod/lithostitched) are required, and
 [Amplified Nether](https://modrinth.com/mod/amplified-nether) is optional.
 
-Source and build script: GITHUB_URL
+Source code and build script: https://github.com/LukeC-C/Tectonic-Layers-Optimized
