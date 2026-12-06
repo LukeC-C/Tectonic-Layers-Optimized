@@ -17,8 +17,12 @@ import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
@@ -48,6 +52,13 @@ public final class TectonicLayersConfigScreen extends Screen {
     private Button spawnButton;
     private Button addButton;
     private final List<RowPreview> rowPreviews = new ArrayList<>();
+    /** Top edge of the scrollable area, just under the panel header. */
+    private static final int CONTENT_TOP = 50;
+    private static final int SCROLL_STEP = 24;
+    private int scrollOffset;
+    private int maxScroll;
+    /** Widgets added during the current rebuild that belong to the scrolling area. */
+    private final List<AbstractWidget> scrollingWidgets = new ArrayList<>();
 
     TectonicLayersConfigScreen(Screen parent) {
         this(parent, parent instanceof CreateWorldScreen createWorldScreen ? createWorldScreen : null);
@@ -90,10 +101,11 @@ public final class TectonicLayersConfigScreen extends Screen {
     @Override
     protected void rebuildWidgets() {
         this.clearWidgets();
+        this.scrollingWidgets.clear();
         this.rowPreviews.clear();
         int left = this.panelLeft();
         int width = this.panelWidth();
-        int y = 52;
+        int y = 52 - this.scrollOffset;
         this.addRenderableOnly(new StringWidget(left, y, width, 12, Component.translatable("tectoniclayers.config.order_hint"), this.font).alignLeft());
         y += 14;
         this.addRenderableOnly(new StringWidget(left, y, width, 12, Component.translatable("tectoniclayers.config.anchor_hint"), this.font).alignLeft());
@@ -195,7 +207,15 @@ public final class TectonicLayersConfigScreen extends Screen {
             }
         }
 
-        int footerY = Math.min(this.height - 30, y + 8);
+        // The "+ Add dimension" button scrolls with the layer list; Save/Cancel stay fixed at the bottom.
+        int footerY = y + 8;
+        int contentEnd = footerY + 20 + this.scrollOffset;
+        this.maxScroll = Math.max(0, contentEnd - (this.contentBottom() - 4));
+        if (this.scrollOffset > this.maxScroll) {
+            this.scrollOffset = this.maxScroll;
+            this.rebuildWidgets();
+            return;
+        }
         this.addButton = this.addRenderableWidget(
             Button.builder(
                     Component.translatable("tectoniclayers.config.add_dimension_button"),
@@ -215,6 +235,13 @@ public final class TectonicLayersConfigScreen extends Screen {
                 .build()
         );
         this.addButton.active = !this.resolveAvailableDimensions().isEmpty();
+
+        // Hide (and so disable) everything scrolled outside the panel's content area.
+        for (AbstractWidget widget : this.scrollingWidgets) {
+            widget.visible = this.inContentArea(widget.getY(), widget.getHeight());
+        }
+        this.scrollingWidgets.clear();
+
         this.addRenderableWidget(
             Button.builder(Component.translatable("tectoniclayers.config.save"), button -> this.saveAndClose()).bounds(left + width - 160, this.height - 28, 75, 20).build()
         );
@@ -236,11 +263,62 @@ public final class TectonicLayersConfigScreen extends Screen {
         graphics.drawCenteredString(this.font, Component.translatable("tectoniclayers.config.subheader"), this.width / 2, 28, 12043453);
 
         for (RowPreview preview : this.rowPreviews) {
+            if (!this.inContentArea(preview.y(), 14)) {
+                continue;
+            }
             graphics.fill(preview.x(), preview.y(), preview.x() + 14, preview.y() + 14, 0xFF000000 | previewColor(preview.stem()));
             graphics.fill(preview.x() + 2, preview.y() + 2, preview.x() + 12, preview.y() + 12, 0xFF000000 | innerPreviewColor(preview.stem()));
         }
 
+        if (this.maxScroll > 0) {
+            int trackX = this.panelLeft() + this.panelWidth() + 4;
+            int trackTop = CONTENT_TOP;
+            int trackBottom = this.contentBottom();
+            int trackHeight = trackBottom - trackTop;
+            int thumbHeight = Math.max(16, trackHeight * trackHeight / (trackHeight + this.maxScroll));
+            int thumbY = trackTop + (trackHeight - thumbHeight) * this.scrollOffset / this.maxScroll;
+            graphics.fill(trackX, trackTop, trackX + 4, trackBottom, 0x40FFFFFF);
+            graphics.fill(trackX, thumbY, trackX + 4, thumbY + thumbHeight, 0xFFC0C0C0);
+        }
+
         super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.maxScroll > 0 && scrollY != 0.0) {
+            int next = clamp(this.scrollOffset - (int)Math.signum(scrollY) * SCROLL_STEP, 0, this.maxScroll);
+            if (next != this.scrollOffset) {
+                this.scrollOffset = next;
+                this.rebuildWidgets();
+            }
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    protected <T extends GuiEventListener & Renderable & NarratableEntry> T addRenderableWidget(T widget) {
+        if (widget instanceof AbstractWidget abstractWidget) {
+            this.scrollingWidgets.add(abstractWidget);
+        }
+        return super.addRenderableWidget(widget);
+    }
+
+    @Override
+    protected <T extends Renderable> T addRenderableOnly(T renderable) {
+        if (renderable instanceof AbstractWidget abstractWidget) {
+            this.scrollingWidgets.add(abstractWidget);
+        }
+        return super.addRenderableOnly(renderable);
+    }
+
+    private int contentBottom() {
+        return this.height - 36;
+    }
+
+    private boolean inContentArea(int y, int height) {
+        return y >= CONTENT_TOP && y + height <= this.contentBottom();
     }
 
     @Override
@@ -483,6 +561,9 @@ public final class TectonicLayersConfigScreen extends Screen {
         private final Screen parent;
         private final List<ResourceKey<LevelStem>> choices;
         private final Consumer<ResourceKey<LevelStem>> onPick;
+        private static final int LIST_TOP = 40;
+        private int scrollOffset;
+        private int maxScroll;
 
         private StemPickerScreen(Screen parent, Component title, List<ResourceKey<LevelStem>> choices, Consumer<ResourceKey<LevelStem>> onPick) {
             super(title);
@@ -494,13 +575,18 @@ public final class TectonicLayersConfigScreen extends Screen {
         @Override
         protected void init() {
             int left = Math.max(24, this.width / 2 - 180);
-            int y = 46;
+            int listBottom = this.height - 36;
+            int naturalEnd = 46 + this.choices.size() * 24;
+            this.maxScroll = Math.max(0, naturalEnd - listBottom);
+            this.scrollOffset = TectonicLayersConfigScreen.clamp(this.scrollOffset, 0, this.maxScroll);
+            int y = 46 - this.scrollOffset;
 
             for (ResourceKey<LevelStem> choice : this.choices) {
-                this.addRenderableWidget(Button.builder(TectonicLayersConfigScreen.displayName(choice), button -> {
+                Button button = this.addRenderableWidget(Button.builder(TectonicLayersConfigScreen.displayName(choice), b -> {
                     this.onPick.accept(choice);
                     Minecraft.getInstance().setScreen(this.parent);
                 }).bounds(left, y, 360, 20).build());
+                button.visible = y >= LIST_TOP && y + 20 <= listBottom;
                 y += 24;
             }
 
@@ -509,6 +595,19 @@ public final class TectonicLayersConfigScreen extends Screen {
                     .bounds(this.width / 2 - 50, Math.min(this.height - 28, y + 8), 100, 20)
                     .build()
             );
+        }
+
+        @Override
+        public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+            if (this.maxScroll > 0 && scrollY != 0.0) {
+                int next = TectonicLayersConfigScreen.clamp(this.scrollOffset - (int)Math.signum(scrollY) * SCROLL_STEP, 0, this.maxScroll);
+                if (next != this.scrollOffset) {
+                    this.scrollOffset = next;
+                    this.rebuildWidgets();
+                }
+                return true;
+            }
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
 
         @Override
