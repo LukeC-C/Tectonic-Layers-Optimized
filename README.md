@@ -71,7 +71,9 @@ The script downloads the original `tectoniclayers-2.0.1.jar` from Modrinth, chec
 
 Replace `tectoniclayers-2.0.1.jar` with this jar. Do not install both, because they use the same
 mod id. The dependencies are the same as the original's: Tectonic and Lithostitched are required,
-and Amplified Nether is optional.
+and Amplified Nether is optional. The mod does not require Amplified Nether.
+
+**First launch:** on its first start, Tectonic Layers rewrites Tectonic's `tectonic.json` to the stacked world height after Tectonic has already read it. **Restart the game once before creating a world.** Otherwise the first world can crash with `ArrayIndexOutOfBoundsException` in `ChunkAccess.getNoiseBiome`. The original mod behaves the same way.
 
 ## License
 

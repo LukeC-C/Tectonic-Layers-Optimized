@@ -42,4 +42,6 @@ The requirements are the same as the original's: [Tectonic](https://modrinth.com
 [Lithostitched](https://modrinth.com/mod/lithostitched) are required, and
 [Amplified Nether](https://modrinth.com/mod/amplified-nether) is optional.
 
+**First launch:** on its first start, Tectonic Layers rewrites Tectonic's `tectonic.json` to the stacked world height after Tectonic has already read it. **Restart the game once before creating a world.** Otherwise the first world can crash with `ArrayIndexOutOfBoundsException` in `ChunkAccess.getNoiseBiome`. The original mod behaves the same way.
+
 Source code and build script: https://github.com/LukeC-C/Tectonic-Layers-Optimized
